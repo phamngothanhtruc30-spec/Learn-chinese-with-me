@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Luyện Từ Vựng & Phát Âm Tiếng Trung</title>
+    <style>
+        :root {
+            --primary: #de2910; /* Màu đỏ cờ Trung Quốc */
+            --secondary: #ffde00; /* Màu vàng */
+            --success: #2ec4b6;
+            --dark: #2b2d42;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f7f9fc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            padding: 30px;
+            width: 100%;
+            max-width: 550px;
+            text-align: center;
+            border-top: 10px solid var(--primary);
+            position: relative;
+        }
+
+        .score-board {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-weight: bold;
+            color: var(--dark);
+            background: #edf2f7;
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        .vocab-box {
+            margin: 40px 0;
+        }
+
+        .chinese-word {
+            font-size: 52px; /* Thu nhỏ một chút để vừa các câu dài */
+            font-weight: bold;
+            color: var(--primary);
+            margin: 0;
+            cursor: pointer;
+            transition: transform 0.2s;
+            line-height: 1.3;
+        }
+
+        .chinese-word:hover {
+            transform: scale(1.03);
+        }
+
+        .pinyin {
+            font-size: 22px;
+            color: #718096;
+            margin: 10px 0 15px 0;
+            font-style: italic;
+        }
+
+        .meaning {
+            font-size: 18px;
+            color: var(--dark);
+            font-weight: 500;
+            background: #fff9db;
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 8px;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 80%;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-speak-sample {
+            background-color: #edf2f7;
+            color: var(--dark);
+        }
+
+        .btn-mic {
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 5px 15px rgba(222, 41, 16, 0.3);
+        }
+
+        .btn-mic.recording {
+            background-color: #e63946;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); box-shadow: 0 5px 25px rgba(230, 57, 70, 0.5); }
+            100% { transform: scale(1); }
+        }
+
+        .status-msg {
+            margin-top: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            min-height: 24px;
+        }
+
+        .recognized-text {
+            color: #718096;
+            font-size: 15px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <div class="score-board">Điểm: <span id="score">0</span> / <span id="total-ques">0</span></div>
+    
+    <div class="vocab-box">
+        <h1 class="chinese-word" id="character" onclick="playSample()" title="Bấm để nghe đọc mẫu">你好</h1>
+        <p class="pinyin" id="pinyin">Nǐ hǎo</p>
+        <span class="meaning" id="meaning">Xin chào</span>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-speak-sample" onclick="playSample()">
+            🔊 Nghe giọng mẫu
+        </button>
+        <button class="btn btn-mic" id="mic-btn">
+            🎤 Bấm và Đọc to
+        </button>
+    </div>
+
+    <div class="status-msg" id="status">Hãy nghe thử câu mẫu trước khi đọc nhé!</div>
+    <div class="recognized-text" id="user-voice"></div>
+</div>
+
+<script>
+    // Ngân hàng từ vựng MỚI ĐÃ ĐƯỢC CẬP NHẬT
+    const wordBank = [
+        // --- CHỦ ĐỀ CHÀO HỎI & GIAO TIẾP ---
+        { word: "对不起", pinyin: "Duìbuqǐ", meaning: "Xin lỗi" },
+        { word: "没关系", pinyin: "Méi guānxi", meaning: "Không sao đâu / Không có gì" },
+        { word: "认识你很高兴", pinyin: "Rènshi nǐ hěn gāoxìng", meaning: "Rất vui được quen biết bạn" },
+        
+        // --- CHỦ ĐỀ ĂN UỐNG ---
+        { word: "面条", pinyin: "Miàntiáo", meaning: "Mì sợi" },
+        { word: "包子", pinyin: "Bāozi", meaning: "Bánh bao" },
+        { word: "咖啡", pinyin: "Kāfēi", meaning: "Cà phê" },
+        
+        // --- CHỦ ĐỀ MUA SẮM ---
+        { word: "多少钱", pinyin: "Duōshǎo qián", meaning: "Bao nhiêu tiền?" },
+        { word: "太贵了", pinyin: "Tài guì le", meaning: "Đắt quá rồi!" },
+        
+        // --- HÀNH ĐỘNG HÀNG NGÀY ---
+        { word: "看书", pinyin: "Kàn shū", meaning: "Đọc sách" },
+        { word: "睡觉", pinyin: "Shuìjiào", meaning: "Đi ngủ" },
+        { word: "去学校", pinyin: "Qù xuéxiào", meaning: "Đi đến trường" },
+        { word: "听音乐", pinyin: "Tīng yīnyuè", meaning: "Nghe nhạc" }
+    ];
+
+    let currentIndex = 0;
+    let score = 0;
+
+    const charEl = document.getElementById('character');
+    const pinyinEl = document.getElementById('pinyin');
+    const meaningEl = document.getElementById('meaning');
+    const scoreEl = document.getElementById('score');
+    const totalQuesEl = document.getElementById('total-ques');
+    const micBtn = document.getElementById('mic-btn');
+    const statusEl = document.getElementById('status');
+    const userVoiceEl = document.getElementById('user-voice');
+
+    totalQuesEl.innerText = wordBank.length;
+
+    // Cấu hình nhận diện giọng nói
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'zh-CN'; 
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+            micBtn.classList.add('recording');
+            micBtn.innerText = "🛑 Đang nghe... Hãy nói!";
+            statusEl.style.color = "var(--dark)";
+            statusEl.innerText = "Hệ thống đang lắng nghe giọng của bạn...";
+            userVoiceEl.innerText = "";
+        };
+
+        recognition.onresult = (event) => {
+            const resultText = event.results[0][0].transcript;
+            const currentWord = wordBank[currentIndex].word;
+            
+            // Xóa dấu câu cơ bản nếu máy tự nhận diện thêm vào
+            const cleanResult = resultText.replace(/[，。？！、？]/g, "").trim();
+            const cleanTarget = currentWord.replace(/[，。？！、？]/g, "").trim();
+
+            userVoiceEl.innerText = `Máy nghe được: "${resultText}"`;
+
+            if (cleanResult === cleanTarget) {
+                score++;
+                scoreEl.innerText = score;
+                statusEl.style.color = "var(--success)";
+                statusEl.innerText = "🎉 Chính xác! Phát âm rất chuẩn.";
+                
+                setTimeout(nextWord, 1500);
+            } else {
+                statusEl.style.color = "var(--primary)";
+                statusEl.innerText = "❌ Chưa chính xác rồi, hãy thử lại nhé!";
+            }
+        };
+
+        recognition.onend = () => {
+            micBtn.classList.remove('recording');
+            micBtn.innerHTML = "🎤 Bấm và Đọc to";
+        };
+
+        recognition.onerror = (event) => {
+            statusEl.style.color = "var(--primary)";
+            statusEl.innerText = "Lỗi mic hoặc không nghe rõ, vui lòng thử lại.";
+            console.error(event.error);
+        };
+
+    } else {
+        alert("Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge bản mới nhất.");
+    }
+
+    function loadWord() {
+        if (currentIndex < wordBank.length) {
+            const current = wordBank[currentIndex];
+            charEl.innerText = current.word;
+            pinyinEl.innerText = current.pinyin;
+            meaningEl.innerText = current.meaning;
+            userVoiceEl.innerText = "";
+            statusEl.style.color = "var(--dark)";
+            statusEl.innerText = "Bấm nút dưới và phát âm cụm từ này.";
+            
+            setTimeout(playSample, 500);
+        } else {
+            charEl.innerText = "🏆";
+            pinyinEl.innerText = "Chúc mừng!";
+            meaningEl.innerText = "Bạn đã hoàn thành bài ôn tập!";
+            micBtn.style.display = "none";
+            document.querySelector('.btn-speak-sample').style.display = "none";
+            statusEl.innerHTML = `Bạn đạt được: <b>${score}/${wordBank.length}</b> câu phát âm đúng!`;
+        }
+    }
+
+    function playSample() {
+        const text = wordBank[currentIndex].word;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-CN'; 
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function nextWord() {
+        currentIndex++;
+        loadWord();
+    }
+
+    micBtn.addEventListener('click', () => {
+        if (recognition) {
+            recognition.start();
+        }
+    });
+
+    // Bắt đầu game câu đầu tiên
+    loadWord();
+</script>
+
+</body>
+</html>
